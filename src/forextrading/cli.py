@@ -13,7 +13,7 @@ from forextrading.execution.client import make_client
 from forextrading.reporting.report import report
 from forextrading.secrets import load_secrets
 from forextrading.strategies import STRATEGY_REGISTRY
-from forextrading.utils.timeutils import parse_date_to_rfc3339
+from forextrading.utils.timeutils import parse_date_to_capital_format
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +39,8 @@ def run_backtest_command(args: argparse.Namespace) -> int:
     end = args.end or config.date_range.end
     output_dir = Path(args.output or config.output.dir)
 
-    since = parse_date_to_rfc3339(start)
-    until = parse_date_to_rfc3339(end)
+    since = parse_date_to_capital_format(start)
+    until = parse_date_to_capital_format(end)
     if since >= until:
         print(f"Error: start date {start} must be before end date {end}.")
         return 1
@@ -51,32 +51,30 @@ def run_backtest_command(args: argparse.Namespace) -> int:
         print(f"Error: {exc}")
         return 1
 
-    client = make_client(secrets.oanda_api_token)
+    client = make_client(secrets.capital_api_key, secrets.capital_identifier, secrets.capital_password)
     cache_dir = Path("data")
 
-    instrument_data = {}
+    epic_data = {}
     signals = {}
 
     strategy_name = config.universe.strategy
     strategy = STRATEGY_REGISTRY[strategy_name]()
     params = config.strategy_params[strategy_name]
 
-    for instrument in config.all_instruments:
+    for epic in config.all_epics:
         df = get_cached_candles(
             cache_dir,
-            instrument,
-            config.granularity,
+            epic,
+            config.resolution,
             since,
             until,
-            fetch_fn=lambda i=instrument: fetch_candles_range(
-                client, i, config.granularity, since, until
-            ),
+            fetch_fn=lambda e=epic: fetch_candles_range(client, e, config.resolution, since, until),
         )
-        instrument_data[instrument] = df
-        signals[instrument] = strategy.generate_signals(df, params)
+        epic_data[epic] = df
+        signals[epic] = strategy.generate_signals(df, params)
 
     portfolio = run_backtest(
-        instrument_data, signals, config.initial_capital, config.risk, config.leverage
+        epic_data, signals, config.initial_capital, config.risk, config.leverage
     )
     report(portfolio, config.initial_capital, output_dir, config.output.save_csv)
 

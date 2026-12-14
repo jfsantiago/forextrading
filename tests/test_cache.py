@@ -15,7 +15,7 @@ def test_cache_miss_calls_fetch_fn_and_writes_file(tmp_path):
         calls.append(1)
         return make_df()
 
-    df = get_cached_candles(tmp_path, "EUR_USD", "H1", "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", fetch_fn)
+    df = get_cached_candles(tmp_path, "EURUSD", "HOUR", "2024-01-01T00:00:00", "2024-01-02T00:00:00", fetch_fn)
 
     assert len(calls) == 1
     assert len(df) == 2
@@ -29,7 +29,7 @@ def test_cache_hit_skips_fetch_fn(tmp_path):
         calls.append(1)
         return make_df()
 
-    get_cached_candles(tmp_path, "EUR_USD", "H1", "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", fetch_fn)
-    get_cached_candles(tmp_path, "EUR_USD", "H1", "2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", fetch_fn)
+    get_cached_candles(tmp_path, "EURUSD", "HOUR", "2024-01-01T00:00:00", "2024-01-02T00:00:00", fetch_fn)
+    get_cached_candles(tmp_path, "EURUSD", "HOUR", "2024-01-01T00:00:00", "2024-01-02T00:00:00", fetch_fn)
 
     assert len(calls) == 1

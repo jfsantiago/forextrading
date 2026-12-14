@@ -6,13 +6,13 @@ from forextrading.config import (
 import pytest
 
 MINIMAL_CONFIG = """
-granularity: "H1"
+resolution: "HOUR"
 date_range:
   start: "2024-01-01"
   end: "2024-02-01"
 initial_capital: 1000
 universe:
-  instruments: ["EUR_USD"]
+  epics: ["EURUSD"]
   strategy: ma_rsi
 strategy_params:
   ma_rsi: {fast_ma: 5, slow_ma: 10, rsi_period: 14, rsi_buy_max: 70, rsi_sell_min: 30}
@@ -34,8 +34,8 @@ def test_minimal_config_loads(tmp_path):
 
     config = load_config(path)
 
-    assert config.granularity == "H1"
-    assert config.all_instruments == ["EUR_USD"]
+    assert config.resolution == "HOUR"
+    assert config.all_epics == ["EURUSD"]
     assert config.leverage == 20
     assert config.risk.position_size_pct == 0.04
     assert config.risk.take_profit_margin_pct == 0.10
@@ -52,7 +52,7 @@ def test_leverage_defaults_to_one_when_absent(tmp_path):
 
 def test_default_yaml_loads_end_to_end():
     config = load_config("configs/default.yaml")
-    assert len(config.all_instruments) > 0
+    assert len(config.all_epics) > 0
     assert config.universe.strategy in config.strategy_params
 
 

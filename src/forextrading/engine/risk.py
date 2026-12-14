@@ -14,10 +14,9 @@ def position_notional(equity: float, risk: RiskParameters) -> float:
 def position_units(
     equity: float, entry_price: float, risk: RiskParameters, leverage: int = 1
 ) -> float:
-    """Units (OANDA's name for base-currency order size) controlled by this
-    trade. Mirrors AutoTrading's position_quantity: margin * leverage gives
-    the controlled notional, divided by entry price gives units of the base
-    currency.
+    """Units of the base currency controlled by this trade. Mirrors
+    AutoTrading's position_quantity: margin * leverage gives the controlled
+    notional, divided by entry price gives units of the base currency.
     """
     margin = position_notional(equity, risk)
     notional = margin * leverage

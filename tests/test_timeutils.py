@@ -1,21 +1,23 @@
-from datetime import timezone
+from datetime import datetime, timezone
 
-from forextrading.utils.timeutils import parse_date_to_rfc3339, parse_rfc3339
-
-
-def test_parse_date_to_rfc3339():
-    assert parse_date_to_rfc3339("2024-01-01") == "2024-01-01T00:00:00Z"
-
-
-def test_parse_rfc3339_with_fractional_seconds():
-    dt = parse_rfc3339("2024-01-01T12:30:00.123456789Z")
-    assert dt.year == 2024
-    assert dt.hour == 12
-    assert dt.minute == 30
-    assert dt.tzinfo == timezone.utc
+from forextrading.utils.timeutils import (
+    format_naive,
+    parse_date_to_capital_format,
+    parse_naive,
+    parse_utc,
+)
 
 
-def test_parse_rfc3339_without_fractional_seconds():
-    dt = parse_rfc3339("2024-01-01T00:00:00Z")
-    assert dt.hour == 0
-    assert dt.tzinfo == timezone.utc
+def test_parse_date_to_capital_format():
+    assert parse_date_to_capital_format("2024-01-01") == "2024-01-01T00:00:00"
+
+
+def test_parse_naive_and_format_naive_roundtrip():
+    dt = parse_naive("2024-01-01T12:30:00")
+    assert dt == datetime(2024, 1, 1, 12, 30, 0)
+    assert format_naive(dt) == "2024-01-01T12:30:00"
+
+
+def test_parse_utc_tags_utc_timezone():
+    dt = parse_utc("2024-01-01T12:30:00")
+    assert dt == datetime(2024, 1, 1, 12, 30, 0, tzinfo=timezone.utc)

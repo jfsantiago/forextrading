@@ -3,24 +3,43 @@ import pytest
 from forextrading.secrets import load_secrets
 
 
-def test_missing_oanda_token_raises(monkeypatch, tmp_path):
-    monkeypatch.delenv("OANDA_API_TOKEN", raising=False)
-    monkeypatch.chdir(tmp_path)  # no .env file to pick up here
+def test_missing_credentials_raises(monkeypatch, tmp_path):
+    # python-dotenv's load_dotenv() walks up from secrets.py's own
+    # directory (not cwd) looking for a .env, so chdir alone doesn't stop
+    # it from finding this project's real .env — stub it out instead.
+    monkeypatch.setattr("forextrading.secrets.load_dotenv", lambda: None)
+    monkeypatch.delenv("CAPITAL_API_KEY", raising=False)
+    monkeypatch.delenv("CAPITAL_IDENTIFIER", raising=False)
+    monkeypatch.delenv("CAPITAL_PASSWORD", raising=False)
+    monkeypatch.chdir(tmp_path)
 
     with pytest.raises(RuntimeError):
         load_secrets()
 
 
-def test_loads_token_and_optional_fields(monkeypatch, tmp_path):
-    monkeypatch.setenv("OANDA_API_TOKEN", "fake-token")
-    monkeypatch.setenv("OANDA_ACCOUNT_ID", "101-001-1234567-001")
+def test_loads_credentials_and_optional_fields(monkeypatch, tmp_path):
+    monkeypatch.setenv("CAPITAL_API_KEY", "fake-key")
+    monkeypatch.setenv("CAPITAL_IDENTIFIER", "user@example.com")
+    monkeypatch.setenv("CAPITAL_PASSWORD", "fake-password")
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
     monkeypatch.chdir(tmp_path)
 
     secrets = load_secrets()
 
-    assert secrets.oanda_api_token == "fake-token"
-    assert secrets.oanda_account_id == "101-001-1234567-001"
+    assert secrets.capital_api_key == "fake-key"
+    assert secrets.capital_identifier == "user@example.com"
+    assert secrets.capital_password == "fake-password"
     assert secrets.telegram_bot_token is None
     assert secrets.telegram_chat_id is None
+
+
+def test_missing_just_password_raises(monkeypatch, tmp_path):
+    monkeypatch.setattr("forextrading.secrets.load_dotenv", lambda: None)
+    monkeypatch.setenv("CAPITAL_API_KEY", "fake-key")
+    monkeypatch.setenv("CAPITAL_IDENTIFIER", "user@example.com")
+    monkeypatch.delenv("CAPITAL_PASSWORD", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(RuntimeError):
+        load_secrets()

@@ -49,11 +49,13 @@ class RiskParameters:
     engine/risk.py — the real price distance needed is this divided by
     leverage, computed in engine/risk.py.
 
-    spread_cost_pct approximates OANDA's spread (the real forex trading
-    cost, there's no separate maker/taker fee like Binance) as a flat
-    fraction of notional on both entry and exit. This is a phase-1
-    simplification — a real per-pair spread-in-pips model can replace it
-    once live/demo data shows it matters.
+    spread_cost_pct approximates Capital.com's bid/ask spread (the real
+    forex trading cost, there's no separate maker/taker fee like Binance)
+    as a flat fraction of notional on both entry and exit. This is a
+    phase-1 simplification — the backtester already uses the bid/ask
+    midpoint as its price series, so this is on top of that — a real
+    per-pair spread-in-pips model can replace it once live/demo data shows
+    it matters.
     """
 
     position_size_pct: float
@@ -68,7 +70,9 @@ class RiskParameters:
 
 @dataclass
 class UniverseConfig:
-    instruments: list[str]
+    # Capital.com "epic" codes (e.g. "EURUSD"), confirmed via GET
+    # /api/v1/markets?searchTerm=... — not guessed/hardcoded from memory.
+    epics: list[str]
     strategy: str
 
 
@@ -86,7 +90,7 @@ class OutputConfig:
 
 @dataclass
 class AppConfig:
-    granularity: str
+    resolution: str
     date_range: DateRange
     initial_capital: float
     universe: UniverseConfig
@@ -96,8 +100,8 @@ class AppConfig:
     output: OutputConfig
 
     @property
-    def all_instruments(self) -> list[str]:
-        return list(self.universe.instruments)
+    def all_epics(self) -> list[str]:
+        return list(self.universe.epics)
 
 
 def load_config(path: str | Path) -> AppConfig:
@@ -110,11 +114,11 @@ def load_config(path: str | Path) -> AppConfig:
     date_range = raw["date_range"]
 
     return AppConfig(
-        granularity=raw["granularity"],
+        resolution=raw["resolution"],
         date_range=DateRange(start=date_range["start"], end=date_range["end"]),
         initial_capital=float(raw["initial_capital"]),
         universe=UniverseConfig(
-            instruments=list(universe["instruments"]),
+            epics=list(universe["epics"]),
             strategy=universe["strategy"],
         ),
         strategy_params=dict(raw["strategy_params"]),

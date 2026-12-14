@@ -1,13 +1,14 @@
-granularity: "H1"
+resolution: "HOUR"
 date_range:
   start: "2024-01-01"
   end: "2024-06-01"
 initial_capital: 10000
 
 universe:
-  # Pares mayores de OANDA: mayor liquidez, spread más bajo. Ajustable igual
-  # que el universo de cripto en AutoTrading.
-  instruments: ["EUR_USD", "GBP_USD", "USD_JPY", "AUD_USD", "USD_CAD"]
+  # Epics de Capital.com (confirmados vía GET /api/v1/markets?searchTerm=...
+  # contra el entorno demo) para los pares mayores: mayor liquidez, spread
+  # más bajo. Ajustable igual que el universo de cripto en AutoTrading.
+  epics: ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD"]
   strategy: ma_rsi
 
 strategy_params:
@@ -26,9 +27,10 @@ risk:
   # (ratio fijo 2:1, ver TAKE_PROFIT_TO_STOP_LOSS_RATIO en config.py).
   take_profit_margin_pct: 0.10
   max_concurrent_positions: 5
-  # Aproximación del spread de OANDA como % plano del notional, en ambas
-  # puntas (entrada y salida) — simplificación de fase 1, ver RiskParameters
-  # en config.py.
+  # Aproximación del costo de spread de Capital.com como % plano del
+  # notional, en ambas puntas (entrada y salida) — además de que el
+  # backtester ya usa el punto medio bid/ask como precio. Simplificación de
+  # fase 1, ver RiskParameters en config.py.
   spread_cost_pct: 0.0001
 
 leverage: 20
