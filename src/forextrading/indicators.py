@@ -18,3 +18,15 @@ def rsi(series: pd.Series, period: int) -> pd.Series:
 
     rs = avg_gain / avg_loss
     return 100 - (100 / (1 + rs))
+
+
+def pct_change_over(series: pd.Series, window: int) -> pd.Series:
+    return series.pct_change(periods=window)
+
+
+def volume_zscore(volume: pd.Series, window: int) -> pd.Series:
+    rolling_mean = volume.rolling(window=window, min_periods=window).mean()
+    rolling_std = volume.rolling(window=window, min_periods=window).std(ddof=0)
+    z = (volume - rolling_mean) / rolling_std
+    # Zero variance (flat volume) means no spike, not an undefined ratio.
+    return z.where(rolling_std != 0, 0.0)

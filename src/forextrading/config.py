@@ -88,6 +88,18 @@ class OutputConfig:
     save_csv: bool
 
 
+DEFAULT_LIVE_LOOKBACK_CANDLES = 300
+
+
+@dataclass
+class DecisionConfig:
+    """Tuning for the live decision engine (`forextrading decide`/`trade`).
+    Always present with safe defaults, like AutoTrading's DecisionConfig.
+    """
+
+    live_lookback_candles: int
+
+
 @dataclass
 class AppConfig:
     resolution: str
@@ -98,6 +110,7 @@ class AppConfig:
     risk: RiskParameters
     leverage: int
     output: OutputConfig
+    decision: DecisionConfig
 
     @property
     def all_epics(self) -> list[str]:
@@ -112,6 +125,7 @@ def load_config(path: str | Path) -> AppConfig:
     risk = raw["risk"]
     output = raw["output"]
     date_range = raw["date_range"]
+    decision_raw = raw.get("decision") or {}
 
     return AppConfig(
         resolution=raw["resolution"],
@@ -130,4 +144,9 @@ def load_config(path: str | Path) -> AppConfig:
         ),
         leverage=int(raw.get("leverage", 1)),
         output=OutputConfig(dir=output["dir"], save_csv=bool(output["save_csv"])),
+        decision=DecisionConfig(
+            live_lookback_candles=int(
+                decision_raw.get("live_lookback_candles", DEFAULT_LIVE_LOOKBACK_CANDLES)
+            ),
+        ),
     )

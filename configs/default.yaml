@@ -1,4 +1,4 @@
-resolution: "HOUR"
+resolution: "HOUR_4"
 date_range:
   start: "2024-01-01"
   end: "2024-06-01"
@@ -9,7 +9,13 @@ universe:
   # contra el entorno demo) para los pares mayores: mayor liquidez, spread
   # más bajo. Ajustable igual que el universo de cripto en AutoTrading.
   epics: ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD"]
-  strategy: ma_rsi
+  # breakout (momentum + confirmación de volumen) a 4 horas: fue el único de
+  # 2 estrategias x 3 marcos de tiempo (1H, 4H, diario) que no colapsó al
+  # validar fuera de muestra — en muestra (ene-jun 2024) +3.13%, fuera de
+  # muestra (jun-sep 2024) +0.50%. No es una ventaja confirmada todavía,
+  # solo el punto de partida menos malo para empezar a operar en demo y
+  # seguir ajustando con datos reales, igual que se hizo con AutoTrading.
+  strategy: breakout
 
 strategy_params:
   ma_rsi:
@@ -18,14 +24,15 @@ strategy_params:
     rsi_period: 14
     rsi_buy_max: 70
     rsi_sell_min: 30
+  breakout:
+    pct_change_window: 10
+    pct_change_threshold: 0.006
+    volume_window: 20
+    volume_spike_zscore: 1.5
 
 risk:
   position_size_pct: 0.04
-  # Punto de partida, NO heredado del valor de cripto (0.24) — forex mayor
-  # se mueve mucho menos por hora que cripto, esto se recalibra con el
-  # backtest real antes de usarse en vivo. stop-loss siempre es la mitad
-  # (ratio fijo 2:1, ver TAKE_PROFIT_TO_STOP_LOSS_RATIO en config.py).
-  take_profit_margin_pct: 0.10
+  take_profit_margin_pct: 0.20
   max_concurrent_positions: 5
   # Aproximación del costo de spread de Capital.com como % plano del
   # notional, en ambas puntas (entrada y salida) — además de que el
@@ -34,6 +41,9 @@ risk:
   spread_cost_pct: 0.0001
 
 leverage: 20
+
+decision:
+  live_lookback_candles: 300
 
 output:
   dir: "results"
