@@ -1,10 +1,10 @@
 [Unit]
-Description=ForexTrading scheduled trade evaluation (decide + open/close on Capital.com demo)
+Description=ForexTrading scheduled-run heartbeat (kill-switch + due-check wrapper)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/forextrading
-ExecStart=/opt/forextrading/.venv/bin/forextrading trade --config /opt/forextrading/configs/default.yaml --confirm
+ExecStart=/opt/forextrading/.venv/bin/forextrading scheduled-run --config /opt/forextrading/configs/default.yaml
 User=root

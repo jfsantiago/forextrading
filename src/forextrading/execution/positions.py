@@ -12,6 +12,20 @@ class PositionState:
     deal_id: str | None
     size: float
     entry_price: float | None
+    unrealized_pnl: float | None = None
+    opened_at: str | None = None
+
+
+def _parse_position(position: dict) -> PositionState:
+    side = PositionSide.LONG if position["direction"] == "BUY" else PositionSide.SHORT
+    return PositionState(
+        side=side,
+        deal_id=position["dealId"],
+        size=position["size"],
+        entry_price=position["level"],
+        unrealized_pnl=position.get("upl"),
+        opened_at=position.get("createdDateUTC"),
+    )
 
 
 def get_position_state(client: CapitalClient, epic: str) -> PositionState:
@@ -28,12 +42,14 @@ def get_position_state(client: CapitalClient, epic: str) -> PositionState:
     for entry in positions:
         if entry["market"]["epic"] != epic:
             continue
-        position = entry["position"]
-        side = PositionSide.LONG if position["direction"] == "BUY" else PositionSide.SHORT
-        return PositionState(
-            side=side,
-            deal_id=position["dealId"],
-            size=position["size"],
-            entry_price=position["level"],
-        )
+        return _parse_position(entry["position"])
     return PositionState(side=PositionSide.FLAT, deal_id=None, size=0.0, entry_price=None)
+
+
+def list_open_positions(client: CapitalClient) -> dict[str, PositionState]:
+    """All open positions in one call, keyed by epic — used by the Telegram
+    bot's /positions and /close (listing every open position doesn't need
+    one GET /positions round-trip per configured epic).
+    """
+    positions = client.get_positions()["positions"]
+    return {entry["market"]["epic"]: _parse_position(entry["position"]) for entry in positions}

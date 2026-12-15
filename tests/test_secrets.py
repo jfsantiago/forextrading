@@ -18,11 +18,17 @@ def test_missing_credentials_raises(monkeypatch, tmp_path):
 
 
 def test_loads_credentials_and_optional_fields(monkeypatch, tmp_path):
+    # Stub load_dotenv — same reasoning as the negative-path tests above:
+    # it walks up from secrets.py's own directory, not cwd, so it would
+    # otherwise find this project's real .env and repopulate the vars
+    # just deleted below.
+    monkeypatch.setattr("forextrading.secrets.load_dotenv", lambda: None)
     monkeypatch.setenv("CAPITAL_API_KEY", "fake-key")
     monkeypatch.setenv("CAPITAL_IDENTIFIER", "user@example.com")
     monkeypatch.setenv("CAPITAL_PASSWORD", "fake-password")
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
     monkeypatch.chdir(tmp_path)
 
     secrets = load_secrets()

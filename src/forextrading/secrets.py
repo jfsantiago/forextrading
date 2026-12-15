@@ -13,6 +13,7 @@ class Secrets:
     capital_password: str
     telegram_bot_token: str | None = None
     telegram_chat_id: int | None = None
+    supabase_db_url: str | None = None
 
 
 def load_secrets() -> Secrets:
@@ -42,6 +43,7 @@ def load_secrets() -> Secrets:
         capital_password=capital_password,
         telegram_bot_token=os.environ.get("TELEGRAM_BOT_TOKEN") or None,
         telegram_chat_id=_parse_int(os.environ.get("TELEGRAM_CHAT_ID")),
+        supabase_db_url=os.environ.get("SUPABASE_DB_URL") or None,
     )
 
 

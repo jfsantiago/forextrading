@@ -12,6 +12,7 @@ dependencies = [
     "python-dotenv",
     "pyyaml",
     "python-telegram-bot",
+    "psycopg2-binary",
 ]
 
 [project.scripts]

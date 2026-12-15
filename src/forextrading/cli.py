@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from forextrading.config import (
@@ -21,8 +22,11 @@ from forextrading.execution.client import make_client
 from forextrading.execution.orders import calculate_position_size, close_position, open_long, open_short, round_size
 from forextrading.execution.positions import get_position_state
 from forextrading.reporting.report import report
-from forextrading.secrets import load_secrets
+from forextrading.scheduling import ensure_bot_state_row, fetch_bot_state, is_due, mark_run_completed
+from forextrading.secrets import Secrets, load_secrets
 from forextrading.strategies import STRATEGY_REGISTRY
+from forextrading.telegram_bot import notify, require_telegram_secrets
+from forextrading.telegram_bot import run as run_telegram_bot
 from forextrading.utils.timeutils import parse_date_to_capital_format
 
 logger = logging.getLogger(__name__)
@@ -46,10 +50,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
     trade_parser.add_argument("--epic", help="Restrict to a single epic (default: all configured epics)")
     trade_parser.add_argument("--confirm", action="store_true", help="Actually place/close orders; default is preview only")
 
+    scheduled_parser = subparsers.add_parser(
+        "scheduled-run", help="Kill-switch/due-check wrapper around `trade --confirm`, for the VPS timer"
+    )
+    scheduled_parser.add_argument("--config", required=True, help="Path to a YAML config file")
+    scheduled_parser.add_argument(
+        "--dry-run", action="store_true", help="Bypass kill switch/due-check, preview only, no state written"
+    )
+
+    telegram_parser = subparsers.add_parser("telegram-bot", help="Run the Telegram control bot (long polling)")
+    telegram_parser.add_argument("--config", required=True, help="Path to a YAML config file")
+
     return parser
 
 
-def _load_client_and_config(args: argparse.Namespace) -> tuple[AppConfig, object] | int:
+def _load_client_and_config(args: argparse.Namespace) -> tuple[AppConfig, Secrets, object] | int:
     config = load_config(args.config)
     try:
         secrets = load_secrets()
@@ -57,7 +72,7 @@ def _load_client_and_config(args: argparse.Namespace) -> tuple[AppConfig, object
         print(f"Error: {exc}")
         return 1
     client = make_client(secrets.capital_api_key, secrets.capital_identifier, secrets.capital_password)
-    return config, client
+    return config, secrets, client
 
 
 def run_decide_command(args: argparse.Namespace) -> int:
@@ -66,7 +81,7 @@ def run_decide_command(args: argparse.Namespace) -> int:
     loaded = _load_client_and_config(args)
     if isinstance(loaded, int):
         return loaded
-    config, client = loaded
+    config, _secrets, client = loaded
 
     strategy_name = config.universe.strategy
     params = config.strategy_params[strategy_name]
@@ -87,7 +102,21 @@ def run_trade_command(args: argparse.Namespace) -> int:
     loaded = _load_client_and_config(args)
     if isinstance(loaded, int):
         return loaded
-    config, client = loaded
+    config, secrets, client = loaded
+
+    # Telegram-adjustable overrides (/set_leverage, /set_risk, /set_take_profit) —
+    # NULL in fx_bot_state means "no override", keeping today's YAML/env
+    # behavior. Applied here (not inside load_config) so config.py stays
+    # free of any Supabase/secrets knowledge, same separation as AutoTrading.
+    if secrets.supabase_db_url:
+        ensure_bot_state_row(secrets)
+        state = fetch_bot_state(secrets)
+        if state.leverage is not None:
+            config.leverage = state.leverage
+        if state.position_size_pct is not None:
+            config.risk.position_size_pct = state.position_size_pct
+        if state.take_profit_margin_pct is not None:
+            config.risk.take_profit_margin_pct = state.take_profit_margin_pct
 
     strategy_name = config.universe.strategy
     params = config.strategy_params[strategy_name]
@@ -131,6 +160,8 @@ def run_trade_command(args: argparse.Namespace) -> int:
     equity = float(account["balance"]["balance"])
 
     print("\n=== Executing ===")
+    notify_lines = []
+    failed_epics: list[tuple[str, str]] = []
     for decision in decisions:
         if decision.order_action == OrderAction.NONE:
             print(f"{decision.epic}: no action")
@@ -155,13 +186,24 @@ def run_trade_command(args: argparse.Namespace) -> int:
                 result = close_position(client, decision.epic, position.deal_id)
         except Exception as exc:
             print(f"{decision.epic}: ORDER FAILED — {exc}")
+            failed_epics.append((decision.epic, str(exc)))
             continue
 
         if result.action == "close":
             pnl = f"{result.realized_pnl:+.2f}" if result.realized_pnl is not None else "?"
             print(f"{decision.epic}: CLOSED @ {result.filled_price} (PnL {pnl})")
+            notify_lines.append(f"{decision.epic}: CLOSE @ {result.filled_price} (PnL {pnl})")
         else:
             print(f"{decision.epic}: {result.action.upper()} size={result.filled_size} @ {result.filled_price}")
+            notify_lines.append(
+                f"{decision.epic}: {result.action.upper()} @ {result.filled_price}"
+            )
+
+    for epic, error in failed_epics:
+        notify_lines.append(f"{epic}: FALLÓ ({error})")
+
+    if notify_lines:
+        notify(secrets, "Revisión del bot:\n" + "\n".join(notify_lines))
 
     return 0
 
@@ -216,6 +258,60 @@ def run_backtest_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_scheduled_command(args: argparse.Namespace) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    try:
+        secrets = load_secrets()
+    except RuntimeError as exc:
+        print(f"Error: {exc}")
+        return 1
+
+    if args.dry_run:
+        print("DRY RUN: bypassing kill switch / due-check. No orders placed; state not updated.")
+        args.confirm = False
+        args.epic = None
+        return run_trade_command(args)
+
+    ensure_bot_state_row(secrets)
+    state = fetch_bot_state(secrets)
+
+    if not state.bot_enabled:
+        print("Bot disabled (fx_bot_state.bot_enabled = false) — skipping, no API calls made.")
+        return 0
+
+    now = datetime.now(timezone.utc)
+    if not is_due(state, now):
+        print(
+            f"Not due yet (last run {state.last_run_at}, interval "
+            f"{state.run_interval_minutes}m) — skipping."
+        )
+        return 0
+
+    args.confirm = True
+    args.epic = None
+    exit_code = run_trade_command(args)
+    if exit_code == 0:
+        mark_run_completed(secrets, now)
+    return exit_code
+
+
+def run_telegram_bot_command(args: argparse.Namespace) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    config: AppConfig = load_config(args.config)
+    try:
+        secrets = load_secrets()
+        require_telegram_secrets(secrets)
+    except RuntimeError as exc:
+        print(f"Error: {exc}")
+        return 1
+
+    client = make_client(secrets.capital_api_key, secrets.capital_identifier, secrets.capital_password)
+    run_telegram_bot(config, secrets, client)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
@@ -226,6 +322,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_decide_command(args)
     if args.command == "trade":
         return run_trade_command(args)
+    if args.command == "scheduled-run":
+        return run_scheduled_command(args)
+    if args.command == "telegram-bot":
+        return run_telegram_bot_command(args)
 
     parser.print_help()
     return 1

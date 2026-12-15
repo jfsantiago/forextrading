@@ -1,0 +1,15 @@
+[Unit]
+Description=ForexTrading Telegram bot (reporting + manual control)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/forextrading
+ExecStart=/opt/forextrading/.venv/bin/forextrading telegram-bot --config /opt/forextrading/configs/default.yaml
+User=root
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
