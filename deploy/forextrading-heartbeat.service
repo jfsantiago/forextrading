@@ -1,0 +1,10 @@
+[Unit]
+Description=ForexTrading scheduled trade evaluation (decide + open/close on Capital.com demo)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/forextrading
+ExecStart=/opt/forextrading/.venv/bin/forextrading trade --config /opt/forextrading/configs/default.yaml --confirm
+User=root

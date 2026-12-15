@@ -16,6 +16,18 @@ from dotenv import load_dotenv
 TAKE_PROFIT_TO_STOP_LOSS_RATIO = 2
 MAX_POSITION_SIZE_PCT_CEILING = 0.25
 MAX_TAKE_PROFIT_MARGIN_PCT_CEILING = 1.0
+# Capital.com's own margin factor for EUR/USD implies ~30x; this hardcoded
+# ceiling is independent of whatever the YAML says, same pattern as
+# AutoTrading's MAX_LEVERAGE_CEILING.
+MAX_LEVERAGE_CEILING = 30
+
+
+def assert_leverage_safe(leverage: int, ceiling: int = MAX_LEVERAGE_CEILING) -> None:
+    if leverage < 1 or leverage > ceiling:
+        raise ValueError(
+            f"Leverage {leverage}x is outside the allowed range [1, {ceiling}]x. "
+            "This ceiling is hardcoded as a safety invariant, not configurable."
+        )
 
 
 def assert_position_size_safe(

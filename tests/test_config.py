@@ -1,4 +1,5 @@
 from forextrading.config import (
+    assert_leverage_safe,
     assert_position_size_safe,
     assert_take_profit_margin_safe,
     load_config,
@@ -66,3 +67,11 @@ def test_assert_take_profit_margin_safe_rejects_outside_ceiling():
     with pytest.raises(ValueError):
         assert_take_profit_margin_safe(1.5)
     assert_take_profit_margin_safe(0.10)  # does not raise
+
+
+def test_assert_leverage_safe_rejects_outside_ceiling():
+    with pytest.raises(ValueError):
+        assert_leverage_safe(31)
+    with pytest.raises(ValueError):
+        assert_leverage_safe(0)
+    assert_leverage_safe(20)  # does not raise

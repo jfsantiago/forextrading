@@ -5,7 +5,13 @@ import logging
 import sys
 from pathlib import Path
 
-from forextrading.config import AppConfig, load_config
+from forextrading.config import (
+    AppConfig,
+    assert_leverage_safe,
+    assert_position_size_safe,
+    assert_take_profit_margin_safe,
+    load_config,
+)
 from forextrading.data.cache import get_cached_candles
 from forextrading.data.candles import fetch_candles_range
 from forextrading.decision.engine import OrderAction, decide_trade_action
@@ -111,6 +117,14 @@ def run_trade_command(args: argparse.Namespace) -> int:
     if not args.confirm:
         print("\n(Preview only — pass --confirm to actually place/close orders.)")
         return 0
+
+    try:
+        assert_leverage_safe(config.leverage)
+        assert_position_size_safe(config.risk.position_size_pct)
+        assert_take_profit_margin_safe(config.risk.take_profit_margin_pct)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        return 1
 
     accounts = client.get_accounts()["accounts"]
     account = next((a for a in accounts if a.get("preferred")), accounts[0])
