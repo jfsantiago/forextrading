@@ -204,6 +204,8 @@ def run_trade_command(args: argparse.Namespace) -> int:
 
     if notify_lines:
         notify(secrets, "Revisión del bot:\n" + "\n".join(notify_lines))
+    else:
+        notify(secrets, "Revisión del bot: sin operaciones nuevas.")
 
     return 0
 
