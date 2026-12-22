@@ -31,7 +31,13 @@ strategy_params:
     volume_spike_zscore: 1.5
 
 risk:
-  position_size_pct: 0.04
+  # Subido de 0.04 el 22 dic 2026 — con cuenta demo de ~$1000, 4%/20x daba
+  # operaciones de apenas $4-8 de impacto (ej. GBPUSD short del 16 dic,
+  # perdió -$3.62), muy chico para que el resultado se note. 10%/25x no
+  # cambia qué señales disparan (eso ya se validó con backtest), solo hace
+  # que cada trade pese más en dólares. Ambos valores dentro de los techos
+  # de seguridad hardcodeados en config.py (0.25 y 30x respectivamente).
+  position_size_pct: 0.10
   take_profit_margin_pct: 0.20
   max_concurrent_positions: 5
   # Aproximación del costo de spread de Capital.com como % plano del
@@ -40,7 +46,7 @@ risk:
   # fase 1, ver RiskParameters en config.py.
   spread_cost_pct: 0.0001
 
-leverage: 20
+leverage: 25
 
 decision:
   live_lookback_candles: 300
